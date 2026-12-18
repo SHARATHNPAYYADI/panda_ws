@@ -23,6 +23,7 @@ setup(
     entry_points={
         'console_scripts': [
             "red_object_detection = panda_object_detection.red_object_detection:main",
+            "cube_detector = panda_object_detection.cube_detector:main",
         ],
     },
 )

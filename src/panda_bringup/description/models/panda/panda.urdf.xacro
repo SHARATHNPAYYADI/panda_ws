@@ -9,11 +9,13 @@
   <gazebo>
     <gravity>false</gravity>
   </gazebo>
+  <!-- Height of the robot base above the ground, e.g. a table top -->
+  <xacro:arg name="base_z" default="0"/>
   <link name="world"/>
   <joint name="panda_joint_world" type="fixed">
     <parent link="world"/>
     <child link="panda_link0"/>
-    <origin rpy="0 0 0" xyz="0 0 0"/>
+    <origin rpy="0 0 0" xyz="0 0 $(arg base_z)"/>
   </joint>
   <link name="panda_link0">
     <inertial>

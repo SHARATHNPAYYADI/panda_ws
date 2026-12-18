@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panda robot</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --text:#1c2024; --muted:#687078; --line:#dde1e6;
+          --accent:#2457d6; --error:#b3261e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14161a; --card:#1d2026; --text:#e8eaed; --muted:#9aa3ad; --line:#30353d;
+            --accent:#7aa2ff; --error:#ff8a80; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; height:100vh; display:flex; flex-direction:column; background:var(--bg);
+         color:var(--text); font:15px/1.5 system-ui, sans-serif; }
+  header { display:flex; justify-content:space-between; padding:12px 20px;
+           border-bottom:1px solid var(--line); background:var(--card); }
+  header b { font-size:17px; }
+  #status { color:var(--muted); }
+  main { flex:1; min-height:0; display:grid; grid-template-columns:1fr 1fr; gap:16px;
+         padding:16px; }
+  section { min-height:0; display:flex; flex-direction:column; background:var(--card);
+            border:1px solid var(--line); border-radius:10px; padding:14px; }
+  h2 { margin:0 0 10px; font-size:13px; color:var(--muted); text-transform:uppercase; }
+  #camera { width:100%; max-height:100%; object-fit:contain; border-radius:6px; }
+  #nocamera { color:var(--muted); }
+  #log { flex:1; overflow-y:auto; }
+  .user { margin:18px 0 8px auto; width:fit-content; max-width:85%; padding:8px 12px;
+          border-radius:10px; background:var(--accent); color:var(--card); }
+  .claude { margin:6px 0; white-space:pre-wrap; width:fit-content; max-width:92%;
+            padding:8px 12px; border-radius:10px; background:var(--bg); }
+  .error { margin:8px 0; color:var(--error); }
+  details { margin:6px 0; font-size:13px; color:var(--muted); }
+  summary { cursor:pointer; }
+  details ul { margin:6px 0 0; padding-left:22px; }
+  li.failed { color:var(--error); }
+  #examples { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
+  form { display:flex; gap:8px; }
+  input { flex:1; min-width:0; padding:10px 12px; font:inherit; color:inherit;
+          background:var(--bg); border:1px solid var(--line); border-radius:8px; }
+  button { padding:8px 14px; font:inherit; cursor:pointer; color:inherit; background:var(--card);
+           border:1px solid var(--line); border-radius:8px; }
+  #send { background:var(--accent); border-color:var(--accent); color:var(--card); }
+  #stop { color:var(--error); }
+  button:disabled { opacity:.45; cursor:default; }
+  #examples button { font-size:13px; padding:4px 10px; }
+  @media (max-width:800px) {
+    body { height:auto; } main { grid-template-columns:1fr; } #log { max-height:55vh; }
+  }
+</style>
+</head>
+<body>
+<header><b>Panda robot</b><span id="status">Connecting…</span></header>
+<main>
+  <section>
+    <h2>Overhead camera</h2>
+    <img id="camera" alt="Table seen from above, with the detected cubes boxed" hidden>
+    <p id="nocamera">No camera image. Is the simulation running?</p>
+  </section>
+  <section>
+    <h2>Tell the robot what to do</h2>
+    <div id="log" aria-live="polite"></div>
+    <div id="examples">
+      <button>Put both cubes in the tray</button>
+      <button>Swap the two cubes</button>
+      <button>Move the red cube next to the blue one</button>
+      <button>Where are the cubes?</button>
+    </div>
+    <form id="form">
+      <input id="text" placeholder="e.g. pick the red cube and place it in the tray"
+             autocomplete="off" aria-label="Instruction">
+      <button id="send">Send</button>
+      <button id="stop" type="button" disabled>Stop</button>
+    </form>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let seen = 0, busy = false;
+
+const post = (path, body) => fetch(path, {
+  method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+
+async function command(text) {
+  if (!text.trim() || busy) return;
+  const response = await post('/command', {text});
+  if (response.ok) $('text').value = '';
+}
+
+$('form').onsubmit = event => { event.preventDefault(); command($('text').value); };
+$('stop').onclick = () => post('/stop', {});
+for (const button of $('examples').children) button.onclick = () => command(button.textContent);
+
+// What Claude does for one request is folded into a single line, above its reply
+let turn = null;
+
+function add(className, text, parent = $('log')) {
+  const element = document.createElement('div');
+  element.className = className;
+  element.textContent = text;
+  parent.append(element);
+  return element;
+}
+
+function newTurn() {
+  return {box: null, list: null, count: 0, calls: [], reply: null};
+}
+
+function steps() {
+  if (!turn.box) {
+    turn.box = document.createElement('details');
+    turn.box.append(document.createElement('summary'), document.createElement('ul'));
+    turn.list = turn.box.lastChild;
+    $('log').insertBefore(turn.box, turn.reply);
+  }
+  return turn.list;
+}
+
+function title(text) {
+  if (turn.box) turn.box.firstChild.textContent = text;
+}
+
+// Turn a skill call and its result into a short sentence
+function sentence(call, result) {
+  const ok = /^(Picked up|Placed|At the ready|\{)/.test(result);
+  if (call === 'look' && ok) return {ok, text: 'Looked at the table'};
+  if (call === 'go_home' && ok) return {ok, text: 'Returned to the ready pose'};
+  const text = result.replaceAll('_', ' ').replace(/ at \(.*\)$/, '');
+  return {ok, text};
+}
+
+// Replace "Working: ..." with a count once the request is over
+function finish() {
+  if (turn) title(turn.count === 1 ? '1 step' : turn.count + ' steps');
+}
+
+function show({kind, text}) {
+  if (kind === 'user') {
+    finish();
+    add('user', text);
+    turn = newTurn();
+    return;
+  }
+  turn ??= newTurn();
+  if (kind === 'error') {
+    add('error', text);
+  } else if (kind === 'claude') {
+    turn.reply = add('claude', text.replaceAll('**', ''));
+  } else if (kind === 'call') {
+    turn.reply?.remove();  // it was a remark made on the way, not the answer
+    turn.reply = null;
+    turn.calls.push(text.split(' ')[0]);
+    steps();
+    title('Working: ' + ({look: 'looking at the table', pick: 'picking up',
+                          place: 'putting down'}[turn.calls.at(-1)] ?? 'moving') + '…');
+  } else if (kind === 'result') {
+    const step = sentence(turn.calls.shift(), text);
+    const item = document.createElement('li');
+    item.textContent = step.text;
+    item.className = step.ok ? '' : 'failed';
+    steps().append(item);
+    turn.count++;
+  }
+}
+
+async function poll() {
+  try {
+    const state = await (await fetch('/state?since=' + seen)).json();
+    const log = $('log');
+    const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+    state.messages.forEach(show);
+    seen += state.messages.length;
+    if (!state.busy) finish();
+    if (state.messages.length && atBottom) log.scrollTop = log.scrollHeight;
+    busy = state.busy;
+    $('status').textContent = busy ? 'Working…' : 'Ready';
+    $('send').disabled = busy;
+    $('stop').disabled = !busy;
+  } catch {
+    $('status').textContent = 'Server not reachable';
+  }
+  setTimeout(poll, 500);
+}
+
+function refreshCamera() {
+  const next = new Image();
+  const done = ok => {
+    if (ok) $('camera').src = next.src;
+    $('camera').hidden = !ok;
+    $('nocamera').hidden = ok;
+    setTimeout(refreshCamera, 400);
+  };
+  next.onload = () => done(true);
+  next.onerror = () => done(false);
+  next.src = '/camera.jpg?t=' + Date.now();
+}
+
+poll();
+refreshCamera();
+</script>
+</body>
+</html>
