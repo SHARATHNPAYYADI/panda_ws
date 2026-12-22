@@ -40,12 +40,16 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
-            "reset_panda_joints = panda_bringup.reset_panda_joints:main"
+            "reset_panda_joints = panda_bringup.reset_panda_joints:main",
+            "move_demo = panda_bringup.move_demo:main",
+            "robot_agent = panda_bringup.robot_agent:main",
+            "robot_web = panda_bringup.robot_web:main"
         ],
     },
     package_data={
         package_name: [
             'hook/*',
+            'web/*.html',
         ],
     },
 )

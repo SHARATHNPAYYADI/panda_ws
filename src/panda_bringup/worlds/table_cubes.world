@@ -1,0 +1,244 @@
+<?xml version="1.0"?>
+<sdf version="1.7">
+  <world name="default">
+    <include><uri>model://sun</uri></include>
+    <include><uri>model://ground_plane</uri></include>
+
+    <!-- Table top surface is at z = 0.75; the launch file mounts the robot there -->
+    <model name="table">
+      <static>true</static>
+      <pose>0.4 0 0 0 0 0</pose>
+      <link name="link">
+        <collision name="top_collision">
+          <pose>0 0 0.725 0 0 0</pose>
+          <geometry><box><size>1.2 0.8 0.05</size></box></geometry>
+        </collision>
+        <visual name="top_visual">
+          <pose>0 0 0.725 0 0 0</pose>
+          <geometry><box><size>1.2 0.8 0.05</size></box></geometry>
+          <material><script>
+            <uri>file://media/materials/scripts/gazebo.material</uri>
+            <name>Gazebo/Wood</name>
+          </script></material>
+        </visual>
+        <collision name="leg1_collision">
+          <pose>0.55 0.35 0.35 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 0.7</size></box></geometry>
+        </collision>
+        <visual name="leg1_visual">
+          <pose>0.55 0.35 0.35 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 0.7</size></box></geometry>
+          <material><script>
+            <uri>file://media/materials/scripts/gazebo.material</uri>
+            <name>Gazebo/Wood</name>
+          </script></material>
+        </visual>
+        <collision name="leg2_collision">
+          <pose>0.55 -0.35 0.35 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 0.7</size></box></geometry>
+        </collision>
+        <visual name="leg2_visual">
+          <pose>0.55 -0.35 0.35 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 0.7</size></box></geometry>
+          <material><script>
+            <uri>file://media/materials/scripts/gazebo.material</uri>
+            <name>Gazebo/Wood</name>
+          </script></material>
+        </visual>
+        <collision name="leg3_collision">
+          <pose>-0.55 0.35 0.35 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 0.7</size></box></geometry>
+        </collision>
+        <visual name="leg3_visual">
+          <pose>-0.55 0.35 0.35 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 0.7</size></box></geometry>
+          <material><script>
+            <uri>file://media/materials/scripts/gazebo.material</uri>
+            <name>Gazebo/Wood</name>
+          </script></material>
+        </visual>
+        <collision name="leg4_collision">
+          <pose>-0.55 -0.35 0.35 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 0.7</size></box></geometry>
+        </collision>
+        <visual name="leg4_visual">
+          <pose>-0.55 -0.35 0.35 0 0 0</pose>
+          <geometry><box><size>0.05 0.05 0.7</size></box></geometry>
+          <material><script>
+            <uri>file://media/materials/scripts/gazebo.material</uri>
+            <name>Gazebo/Wood</name>
+          </script></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="red_cube">
+      <pose>0.5 0.15 0.77 0 0 0</pose>
+      <link name="link">
+        <inertial>
+          <mass>0.05</mass>
+          <inertia>
+            <ixx>1.333e-05</ixx><iyy>1.333e-05</iyy><izz>1.333e-05</izz>
+            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+          </inertia>
+        </inertial>
+        <collision name="cube_collision">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry><box><size>0.04 0.04 0.04</size></box></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface>
+        </collision>
+        <visual name="cube_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry><box><size>0.04 0.04 0.04</size></box></geometry>
+          <material><script>
+            <uri>file://media/materials/scripts/gazebo.material</uri>
+            <name>Gazebo/Red</name>
+          </script></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="blue_cube">
+      <pose>0.5 -0.15 0.77 0 0 0</pose>
+      <link name="link">
+        <inertial>
+          <mass>0.05</mass>
+          <inertia>
+            <ixx>1.333e-05</ixx><iyy>1.333e-05</iyy><izz>1.333e-05</izz>
+            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+          </inertia>
+        </inertial>
+        <collision name="cube_collision">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry><box><size>0.04 0.04 0.04</size></box></geometry>
+          <surface><friction><ode><mu>1.0</mu><mu2>1.0</mu2></ode></friction></surface>
+        </collision>
+        <visual name="cube_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry><box><size>0.04 0.04 0.04</size></box></geometry>
+          <material><script>
+            <uri>file://media/materials/scripts/gazebo.material</uri>
+            <name>Gazebo/Blue</name>
+          </script></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Tray that the cubes go in; its position is repeated in move_demo.py -->
+    <model name="tray">
+      <static>true</static>
+      <pose>0.3 -0.28 0.75 0 0 0</pose>
+      <link name="link">
+        <collision name="floor_collision">
+          <pose>0 0 0.0025 0 0 0</pose>
+          <geometry><box><size>0.19999999999999998 0.19999999999999998 0.005</size></box></geometry>
+        </collision>
+        <visual name="floor_visual">
+          <pose>0 0 0.0025 0 0 0</pose>
+          <geometry><box><size>0.19999999999999998 0.19999999999999998 0.005</size></box></geometry>
+          <material><script>
+            <uri>file://media/materials/scripts/gazebo.material</uri>
+            <name>Gazebo/DarkGrey</name>
+          </script></material>
+        </visual>
+        <collision name="front_collision">
+          <pose>0.095 0 0.015 0 0 0</pose>
+          <geometry><box><size>0.01 0.19999999999999998 0.03</size></box></geometry>
+        </collision>
+        <visual name="front_visual">
+          <pose>0.095 0 0.015 0 0 0</pose>
+          <geometry><box><size>0.01 0.19999999999999998 0.03</size></box></geometry>
+          <material><script>
+            <uri>file://media/materials/scripts/gazebo.material</uri>
+            <name>Gazebo/DarkGrey</name>
+          </script></material>
+        </visual>
+        <collision name="back_collision">
+          <pose>-0.095 0 0.015 0 0 0</pose>
+          <geometry><box><size>0.01 0.19999999999999998 0.03</size></box></geometry>
+        </collision>
+        <visual name="back_visual">
+          <pose>-0.095 0 0.015 0 0 0</pose>
+          <geometry><box><size>0.01 0.19999999999999998 0.03</size></box></geometry>
+          <material><script>
+            <uri>file://media/materials/scripts/gazebo.material</uri>
+            <name>Gazebo/DarkGrey</name>
+          </script></material>
+        </visual>
+        <collision name="left_collision">
+          <pose>0 0.095 0.015 0 0 0</pose>
+          <geometry><box><size>0.18 0.01 0.03</size></box></geometry>
+        </collision>
+        <visual name="left_visual">
+          <pose>0 0.095 0.015 0 0 0</pose>
+          <geometry><box><size>0.18 0.01 0.03</size></box></geometry>
+          <material><script>
+            <uri>file://media/materials/scripts/gazebo.material</uri>
+            <name>Gazebo/DarkGrey</name>
+          </script></material>
+        </visual>
+        <collision name="right_collision">
+          <pose>0 -0.095 0.015 0 0 0</pose>
+          <geometry><box><size>0.18 0.01 0.03</size></box></geometry>
+        </collision>
+        <visual name="right_visual">
+          <pose>0 -0.095 0.015 0 0 0</pose>
+          <geometry><box><size>0.18 0.01 0.03</size></box></geometry>
+          <material><script>
+            <uri>file://media/materials/scripts/gazebo.material</uri>
+            <name>Gazebo/DarkGrey</name>
+          </script></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Lets move_demo hold a cube by fixing it to the hand -->
+    <plugin name="gazebo_link_attacher" filename="libgazebo_link_attacher.so"/>
+
+    <!-- Camera looking straight down at the cubes; cube_detector relies on this pose -->
+    <model name="overhead_camera">
+      <static>true</static>
+      <pose>0.55 0 1.8 0 1.5707963 0</pose>
+      <link name="link">
+        <sensor name="overhead_camera" type="camera">
+          <always_on>true</always_on>
+          <update_rate>10</update_rate>
+          <camera>
+            <horizontal_fov>1.047</horizontal_fov>
+            <image><width>640</width><height>480</height><format>R8G8B8</format></image>
+          </camera>
+          <plugin name="overhead_camera_plugin" filename="libgazebo_ros_camera.so">
+            <ros><namespace>/overhead</namespace></ros>
+            <camera_name>camera</camera_name>
+          </plugin>
+        </sensor>
+      </link>
+    </model>
+
+    <!-- Camera in front of the robot, looking back at it and the table (for the web page) -->
+    <model name="front_camera">
+      <static>true</static>
+      <pose>2.1 0 1.6 0 0.245 3.1415927</pose>
+      <link name="link">
+        <sensor name="front_camera" type="camera">
+          <always_on>true</always_on>
+          <update_rate>10</update_rate>
+          <camera>
+            <horizontal_fov>1.1</horizontal_fov>
+            <image><width>640</width><height>480</height><format>R8G8B8</format></image>
+          </camera>
+          <plugin name="front_camera_plugin" filename="libgazebo_ros_camera.so">
+            <ros><namespace>/front</namespace></ros>
+            <camera_name>camera</camera_name>
+          </plugin>
+        </sensor>
+      </link>
+    </model>
+
+    <gui>
+      <camera name="user_camera">
+        <pose>2.5 -1.75 2.1 0 0.32 2.47</pose>
+      </camera>
+    </gui>
+  </world>
+</sdf>
