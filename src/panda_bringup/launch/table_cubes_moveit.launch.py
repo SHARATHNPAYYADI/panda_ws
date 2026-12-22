@@ -1,10 +1,12 @@
-"""The table and cubes scene in Gazebo, with MoveIt and RViz to move the arm."""
+"""The table and cubes scene in Gazebo, with MoveIt, RViz, the cube detector and the web page."""
 import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from moveit_configs_utils import MoveItConfigsBuilder
 
@@ -55,4 +57,14 @@ def generate_launch_description():
         parameters=[{'use_sim_time': True}],
         output='screen')
 
-    return LaunchDescription([scene, move_group, rviz, cube_detector])
+    # Talk to the robot at http://localhost:8080. Turn off with web:=false
+    web = Node(
+        package='panda_bringup',
+        executable='robot_web',
+        condition=IfCondition(LaunchConfiguration('web')),
+        output='screen')
+
+    return LaunchDescription([
+        DeclareLaunchArgument('web', default_value='true',
+                              description='Start the web page for talking to the robot'),
+        scene, move_group, rviz, cube_detector, web])

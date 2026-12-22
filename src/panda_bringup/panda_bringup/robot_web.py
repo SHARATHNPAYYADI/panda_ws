@@ -1,5 +1,5 @@
 """
-A web page for talking to the robot, with a live view from the overhead camera.
+A web page for talking to the robot, with live camera views and the arm's state.
 
     ros2 run panda_bringup robot_web        # then open http://localhost:8080
 
@@ -11,15 +11,19 @@ import json
 import os
 import tempfile
 import threading
+import time
 from urllib.parse import parse_qs, urlparse
 
 import cv2
 from cv_bridge import CvBridge
+from rosgraph_msgs.msg import Clock
 from panda_bringup.robot_agent import describe, send, start_claude
 import rclpy
+import rclpy.time
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
-from sensor_msgs.msg import Image
+from sensor_msgs.msg import Image, JointState
+from tf2_ros import Buffer, TransformException, TransformListener
 
 PORT = int(os.environ.get('ROBOT_WEB_PORT', '8080'))
 PAGE = os.path.join(os.path.dirname(__file__), 'web', 'index.html')
@@ -81,27 +85,94 @@ class Chat:
                               'is left in the gripper, relaunch the simulation.')
 
 
+# The views the page can show: name -> image topic
+VIEWS = {
+    'front': '/front/camera/image_raw',
+    'overhead': 'cube_detections',  # the overhead camera with the detected cubes boxed
+}
+
+
+ARM_JOINTS = [f'panda_joint{i}' for i in range(1, 8)]
+FINGER_JOINTS = ['panda_finger_joint1', 'panda_finger_joint2']
+
+
 class Camera(Node):
-    """Keeps the latest annotated camera image as a JPEG."""
+    """Keeps the latest image of each view and the state of the arm, for the page."""
 
     def __init__(self):
         super().__init__('robot_web')
         self.bridge = CvBridge()
-        self.jpeg = None
-        self.stamp = None
-        self.create_subscription(Image, 'cube_detections', self.on_image, qos_profile_sensor_data)
+        self.latest_image = {}
+        for view, topic in VIEWS.items():
+            self.create_subscription(
+                Image, topic, lambda msg, view=view: self.on_image(view, msg),
+                qos_profile_sensor_data)
 
-    def on_image(self, msg):
-        ok, data = cv2.imencode('.jpg', self.bridge.imgmsg_to_cv2(msg, desired_encoding='bgr8'))
-        if ok:
-            self.jpeg = data.tobytes()
-            self.stamp = self.get_clock().now()
+        self.joints = {}
+        self.joints_time = None
+        self.moving_until = 0.0
+        self.last_arm = None
+        self.sim_time = 0.0
+        self.last_clock = None
+        self.rtf = None
+        self.tf = Buffer()
+        self.tf_listener = TransformListener(self.tf, self)
+        self.create_subscription(
+            JointState, 'joint_states', self.on_joints, qos_profile_sensor_data)
+        self.create_subscription(Clock, 'clock', self.on_clock, qos_profile_sensor_data)
+        self.create_timer(0.5, self.tick)
 
-    def latest(self):
-        """Return the image, or None if the camera has gone quiet."""
-        if self.stamp is None or (self.get_clock().now() - self.stamp).nanoseconds > 3e9:
+    def on_image(self, view, msg):
+        self.latest_image[view] = (msg, self.get_clock().now())
+
+    def on_joints(self, msg):
+        self.joints = dict(zip(msg.name, msg.position))
+        self.joints_time = self.get_clock().now()
+
+    def on_clock(self, msg):
+        self.sim_time = msg.clock.sec + msg.clock.nanosec * 1e-9
+
+    def tick(self):
+        """Every half second: how fast the simulation runs, and whether the arm is moving."""
+        wall = time.monotonic()
+        if self.last_clock is not None and wall > self.last_clock[0]:
+            self.rtf = (self.sim_time - self.last_clock[1]) / (wall - self.last_clock[0])
+        self.last_clock = (wall, self.sim_time)
+        arm = [self.joints.get(name) for name in ARM_JOINTS]
+        if None not in arm:
+            if self.last_arm and max(abs(a - b) for a, b in zip(arm, self.last_arm)) > 0.002:
+                self.moving_until = wall + 0.6
+            self.last_arm = arm
+
+    def jpeg(self, view):
+        """Return the view as a JPEG, or None if its camera has gone quiet."""
+        latest = self.latest_image.get(view)
+        if latest is None or (self.get_clock().now() - latest[1]).nanoseconds > 3e9:
             return None
-        return self.jpeg
+        ok, data = cv2.imencode(
+            '.jpg', self.bridge.imgmsg_to_cv2(latest[0], desired_encoding='bgr8'))
+        return data.tobytes() if ok else None
+
+    def telemetry(self):
+        """Joint angles (rad), hand position, gripper opening (mm) and so on."""
+        now = self.get_clock().now()
+        live = self.joints_time is not None and (now - self.joints_time).nanoseconds < 3e9
+        hand = None
+        if live:
+            try:
+                t = self.tf.lookup_transform('world', 'panda_link8', rclpy.time.Time()).transform
+                hand = [t.translation.x, t.translation.y, t.translation.z]
+            except TransformException:
+                pass
+        fingers = [self.joints.get(name) for name in FINGER_JOINTS]
+        return {
+            'connected': live,
+            'joints': [self.joints.get(name) for name in ARM_JOINTS] if live else None,
+            'hand': hand,
+            'gripper_mm': sum(fingers) * 1000 if live and None not in fingers else None,
+            'moving': time.monotonic() < self.moving_until,
+            'rtf': self.rtf if live else None,
+        }
 
 
 def make_handler(chat, camera):
@@ -129,8 +200,10 @@ def make_handler(chat, camera):
             if url.path == '/state':
                 since = parse_qs(url.query).get('since', ['0'])[0]
                 return self.reply(200, chat.state(int(since) if since.isdigit() else 0))
+            if url.path == '/telemetry':
+                return self.reply(200, camera.telemetry())
             if url.path == '/camera.jpg':
-                image = camera.latest()
+                image = camera.jpeg(parse_qs(url.query).get('view', [''])[0])
                 return self.reply(200, image, 'image/jpeg') if image else self.reply(503)
             return self.reply(404)
 

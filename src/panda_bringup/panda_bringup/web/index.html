@@ -3,201 +3,489 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Panda robot</title>
+<title>Panda Console</title>
 <style>
-  :root { --bg:#f4f5f7; --card:#fff; --text:#1c2024; --muted:#687078; --line:#dde1e6;
-          --accent:#2457d6; --error:#b3261e; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#14161a; --card:#1d2026; --text:#e8eaed; --muted:#9aa3ad; --line:#30353d;
-            --accent:#7aa2ff; --error:#ff8a80; }
-  }
-  * { box-sizing: border-box; }
-  body { margin:0; height:100vh; display:flex; flex-direction:column; background:var(--bg);
-         color:var(--text); font:15px/1.5 system-ui, sans-serif; }
-  header { display:flex; justify-content:space-between; padding:12px 20px;
-           border-bottom:1px solid var(--line); background:var(--card); }
-  header b { font-size:17px; }
-  #status { color:var(--muted); }
-  main { flex:1; min-height:0; display:grid; grid-template-columns:1fr 1fr; gap:16px;
-         padding:16px; }
-  section { min-height:0; display:flex; flex-direction:column; background:var(--card);
-            border:1px solid var(--line); border-radius:10px; padding:14px; }
-  h2 { margin:0 0 10px; font-size:13px; color:var(--muted); text-transform:uppercase; }
-  #camera { width:100%; max-height:100%; object-fit:contain; border-radius:6px; }
-  #nocamera { color:var(--muted); }
-  #log { flex:1; overflow-y:auto; }
-  .user { margin:18px 0 8px auto; width:fit-content; max-width:85%; padding:8px 12px;
-          border-radius:10px; background:var(--accent); color:var(--card); }
-  .claude { margin:6px 0; white-space:pre-wrap; width:fit-content; max-width:92%;
-            padding:8px 12px; border-radius:10px; background:var(--bg); }
-  .error { margin:8px 0; color:var(--error); }
-  details { margin:6px 0; font-size:13px; color:var(--muted); }
-  summary { cursor:pointer; }
-  details ul { margin:6px 0 0; padding-left:22px; }
-  li.failed { color:var(--error); }
-  #examples { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
-  form { display:flex; gap:8px; }
-  input { flex:1; min-width:0; padding:10px 12px; font:inherit; color:inherit;
-          background:var(--bg); border:1px solid var(--line); border-radius:8px; }
-  button { padding:8px 14px; font:inherit; cursor:pointer; color:inherit; background:var(--card);
-           border:1px solid var(--line); border-radius:8px; }
-  #send { background:var(--accent); border-color:var(--accent); color:var(--card); }
-  #stop { color:var(--error); }
-  button:disabled { opacity:.45; cursor:default; }
-  #examples button { font-size:13px; padding:4px 10px; }
-  @media (max-width:800px) {
-    body { height:auto; } main { grid-template-columns:1fr; } #log { max-height:55vh; }
-  }
+:root{
+  --chassis:#d9dee2; --panel:#f5f6f7; --sunk:#e8ecef; --line:#c8d0d6;
+  --ink:#151a1f; --ink2:#505b65; --ink3:#7d8892;
+  --teal:#00727f; --teal-soft:#d3eaec; --amber:#a66300; --amber-soft:#f9e8c6;
+  --red:#c4351f; --green:#2b7f47; --screen:#0c1216; --r:6px;
+  --sans:"Instrument Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--chassis);color:var(--ink);font:14px/1.45 var(--sans);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+kbd{font:500 11px var(--mono);padding:0 5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;background:#fff;color:var(--ink2)}
+
+.app{display:grid;grid-template-rows:auto 1fr;height:100vh;min-height:680px}
+
+/* header */
+.top{display:flex;align-items:center;gap:20px;padding:0 16px;height:54px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand svg{flex:none}
+.brand b{font-size:16px;font-weight:700;letter-spacing:-.01em}
+.brand span{color:var(--ink3);font-size:13px;white-space:nowrap}
+.status{display:flex;gap:6px;margin-left:auto;flex-wrap:nowrap}
+.pill{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 11px;border:1px solid var(--line);border-radius:14px;background:#fff;font-size:12.5px;color:var(--ink2);white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--green)}
+.pill b{font-weight:600;color:var(--ink)}
+.pill.warn i{background:var(--amber)}
+.pill.bad i{background:var(--red)}
+.estop{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 16px;border:0;border-radius:18px;background:var(--red);color:#fff;font-weight:700;box-shadow:inset 0 -2px 0 rgba(0,0,0,.22)}
+.estop:hover{background:#b02d19}
+.estop.engaged{background:var(--ink)}
+.estop svg{width:14px;height:14px}
+
+/* layout */
+.main{display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:12px;padding:12px;min-height:0}
+.stage{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:12px;min-height:0;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);min-width:0}
+.panel-h{display:flex;align-items:center;gap:10px;height:44px;padding:0 12px;border-bottom:1px solid var(--line)}
+.panel-h h2{margin:0;font-size:14px;font-weight:600}
+.panel-h .sp{flex:1}
+.hint{color:var(--ink3);font-size:12.5px}
+
+/* viewer */
+.viewer{display:flex;flex-direction:column;min-height:0}
+.seg{display:inline-flex;padding:2px;background:var(--sunk);border:1px solid var(--line);border-radius:8px}
+.seg button{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 10px;border:0;background:transparent;border-radius:6px;color:var(--ink2);font-weight:500}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(20,30,40,.18)}
+.icon-btn{display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink2)}
+.icon-btn:hover{color:var(--ink);border-color:var(--ink3)}
+.icon-btn svg{width:16px;height:16px}
+.screen-wrap{flex:1;min-height:0;padding:10px}
+.screen{position:relative;width:100%;height:100%;min-height:260px;background:var(--screen);border-radius:4px;overflow:hidden;container-type:size}
+.screen [hidden]{display:none}
+.hud{position:absolute;color:#e8f0f4;font-size:12px;pointer-events:none}
+.hud.tl{top:12px;left:12px;display:flex;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:12px;background:rgba(10,16,20,.72);backdrop-filter:blur(4px);font-weight:500}
+.chip i{width:7px;height:7px;border-radius:50%;background:#ff5b4a}
+.pip{position:absolute;right:12px;bottom:12px;width:clamp(150px,24%,260px);aspect-ratio:16/9;border:1px solid rgba(255,255,255,.35);border-radius:6px;overflow:hidden;background:#000;padding:0;cursor:pointer}
+.pip span{position:absolute;left:6px;top:5px;padding:1px 6px;border-radius:8px;background:rgba(10,16,20,.75);color:#e8f0f4;font-size:11px;z-index:1}
+.pip:hover{border-color:#fff}
+
+/* telemetry */
+.telemetry{display:grid;grid-template-columns:1.5fr 1fr 1fr}
+.telemetry>div{padding:12px 14px 14px}
+.telemetry>div+div{border-left:1px solid var(--line)}
+.telemetry h3{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--ink2)}
+.joint{display:grid;grid-template-columns:22px 1fr 54px;align-items:center;gap:10px;height:21px;font-size:12.5px}
+.joint em{font-style:normal;color:var(--ink3)}
+.track{position:relative;height:4px;background:var(--sunk);border-radius:2px;box-shadow:inset 0 0 0 1px var(--line)}
+.track i{position:absolute;top:-5px;width:3px;height:14px;margin-left:-1px;border-radius:2px;background:var(--teal)}
+.joint output{text-align:right}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:13px;margin:0}
+.kv dt{color:var(--ink3)}
+.kv dd{margin:0;text-align:right}
+.kv .u{color:var(--ink3);font-size:11.5px;margin-left:2px}
+.tag{display:inline-block;padding:0 8px;border-radius:10px;font-size:12px;font-weight:600;background:var(--teal-soft);color:var(--teal)}
+.tag.warn{background:var(--amber-soft);color:var(--amber)}
+[hidden]{display:none!important}
+
+/* agent panel */
+.agent{display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;gap:2px;margin-left:auto}
+.tabs button{height:28px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--ink2);font-weight:500}
+.tabs button[aria-selected="true"]{background:var(--sunk);color:var(--ink)}
+.agent-state{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink2)}
+.agent-state i{width:8px;height:8px;border-radius:50%;background:var(--ink3)}
+.agent-state[data-s="planning"] i,.agent-state[data-s="running"] i{background:var(--teal);animation:pulse 1.1s ease-in-out infinite}
+.agent-state[data-s="waiting"] i{background:var(--amber)}
+.agent-state[data-s="stopped"] i{background:var(--red)}
+@keyframes pulse{50%{opacity:.3}}
+.thread{flex:1;min-height:0;overflow-y:auto;padding:14px 14px 6px;display:flex;flex-direction:column;gap:16px;scroll-behavior:smooth}
+.msg{display:grid;grid-template-columns:26px 1fr;gap:10px}
+.avatar{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--sunk);color:var(--ink2);font-size:12px;font-weight:700}
+.msg.claude .avatar{background:var(--ink);color:#fff}
+.msg .who{font-size:12.5px;font-weight:600;margin-bottom:2px}
+.msg .who span{font-weight:400;color:var(--ink3);margin-left:6px}
+.msg p{margin:0 0 8px}
+.msg.user .body p{padding:8px 11px;background:var(--sunk);border-radius:2px 10px 10px 10px;display:inline-block}
+.typing{display:inline-flex;gap:4px;padding:8px 0}
+.typing i{width:6px;height:6px;border-radius:50%;background:var(--ink3);animation:pulse 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+.plan{list-style:none;margin:10px 0 0;padding:0}
+.plan li{position:relative;display:grid;grid-template-columns:20px 1fr;gap:9px;padding-bottom:11px}
+.plan li:not(:last-child)::before{content:"";position:absolute;left:9.5px;top:20px;bottom:1px;width:1px;background:var(--line)}
+.plan .dot{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--ink3);background:var(--panel);display:grid;place-items:center;color:#fff;font-size:11px;font-weight:700}
+.plan li[data-s="running"] .dot{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-soft)}
+.plan li[data-s="done"] .dot{background:var(--teal);border-color:var(--teal)}
+.plan li[data-s="done"] .dot::after{content:"\2713"}
+.plan li[data-s="failed"] .dot{background:var(--red);border-color:var(--red)}
+.plan li[data-s="failed"] .dot::after{content:"!"}
+.plan .lbl{font-weight:500;line-height:20px}
+.plan li[data-s="pending"] .lbl{color:var(--ink2);font-weight:400}
+.plan code{display:block;margin-top:1px;font:400 11.5px/1.5 var(--mono);color:var(--ink3);overflow-wrap:anywhere}
+.actions{display:flex;gap:8px;margin-top:4px}
+.btn{height:32px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:#fff;font-weight:600}
+.btn:hover{border-color:var(--ink3)}
+.btn.primary{background:var(--teal);border-color:var(--teal);color:#fff}
+.btn.primary:hover{background:#005f6a}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.note{color:var(--ink2);font-size:13px}
+.note.err{color:var(--red)}
+.logs{flex:1;min-height:0;overflow-y:auto;padding:10px 12px;font:400 12px/1.65 var(--mono);color:var(--ink2);background:var(--sunk)}
+.logs div{white-space:pre-wrap;overflow-wrap:anywhere}
+.logs .t{color:var(--ink3)} .logs .n{color:var(--teal)} .logs .w{color:var(--amber)} .logs .e{color:var(--red)}
+.composer{border-top:1px solid var(--line);padding:10px 12px 12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.chips button{height:26px;padding:0 10px;border:1px solid var(--line);border-radius:13px;background:#fff;color:var(--ink2);font-size:12.5px}
+.chips button:hover{border-color:var(--teal);color:var(--teal)}
+.input{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;background:#fff}
+.input:focus-within{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-soft)}
+.input textarea{resize:none;border:0;outline:0;background:transparent;padding:10px 12px 4px;min-height:58px;max-height:140px}
+.input textarea::placeholder{color:var(--ink3)}
+.tools{display:flex;flex-wrap:wrap;row-gap:8px;align-items:center;gap:12px;padding:6px 8px 8px 12px}
+.tools .btn{margin-left:auto}
+
+@media (max-width:1100px){
+  .app{height:auto}
+  .main{grid-template-columns:1fr}
+  .screen{height:auto;aspect-ratio:16/9}
+  .screen-wrap{flex:none}
+  .agent{height:620px}
+  .brand span,.pill.opt{display:none}
+  .telemetry{grid-template-columns:1fr}
+  .telemetry>div+div{border-left:0;border-top:1px solid var(--line)}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.screen img.feed,.pip img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.hud.tr{top:12px;right:12px;text-align:right;font-family:var(--mono);font-size:11.5px;line-height:1.6;color:#b9c7cf;text-shadow:0 1px 2px #000}
+.nosignal{position:absolute;inset:0;display:grid;place-content:center;gap:4px;text-align:center;color:#9fb2bd}
+.nosignal b{color:#e8f0f4;font-size:16px}
+.banner{position:absolute;left:12px;bottom:12px;max-width:min(360px,calc(100% - 200px));padding:10px 12px;border-radius:6px;background:rgba(10,16,20,.8);color:#e8f0f4}
+.banner small{display:block;color:#8fa3ae;font-size:11.5px}
+.banner b{display:block;font-weight:600;margin-top:1px}
+.msg .content p{white-space:pre-line}
+.plan .lbl.bad{color:var(--red)}
+.estop[disabled]{opacity:.45;cursor:not-allowed}
+.chip i.off{background:var(--ink3)}
 </style>
 </head>
 <body>
-<header><b>Panda robot</b><span id="status">Connecting…</span></header>
-<main>
-  <section>
-    <h2>Overhead camera</h2>
-    <img id="camera" alt="Table seen from above, with the detected cubes boxed" hidden>
-    <p id="nocamera">No camera image. Is the simulation running?</p>
-  </section>
-  <section>
-    <h2>Tell the robot what to do</h2>
-    <div id="log" aria-live="polite"></div>
-    <div id="examples">
-      <button>Put both cubes in the tray</button>
-      <button>Swap the two cubes</button>
-      <button>Move the red cube next to the blue one</button>
-      <button>Where are the cubes?</button>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <rect width="28" height="28" rx="7" fill="#151a1f"/>
+        <path d="M8 21l5-7 5 1 3-8" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="8" cy="21" r="2.4" fill="#3cc7d4"/><circle cx="21" cy="7" r="2.4" fill="#fff"/>
+      </svg>
+      <b>Panda Console</b><span>Franka Panda in Gazebo</span>
     </div>
-    <form id="form">
-      <input id="text" placeholder="e.g. pick the red cube and place it in the tray"
-             autocomplete="off" aria-label="Instruction">
-      <button id="send">Send</button>
-      <button id="stop" type="button" disabled>Stop</button>
-    </form>
-  </section>
-</main>
+    <div class="status" aria-label="System status">
+      <span class="pill bad" id="rosPill"><i></i>ROS 2 <b>no data</b></span>
+      <span class="pill opt" id="simPill"><i></i>Gazebo <b id="rtf">-</b> real time</span>
+      <span class="pill" id="agentPill"><i></i>Claude <b>ready</b></span>
+    </div>
+    <button class="estop" id="stop" type="button" disabled title="Ends the Claude session. A move already under way still finishes.">
+      <svg viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><rect x="2" y="2" width="10" height="10" rx="1.5"/></svg>
+      <span>Stop</span>
+    </button>
+  </header>
+
+  <main class="main">
+    <section class="stage">
+      <div class="panel viewer">
+        <div class="panel-h">
+          <h2>Live view</h2>
+          <div class="seg" role="group" aria-label="Camera">
+            <button type="button" data-cam="front" aria-pressed="true">Front <kbd>1</kbd></button>
+            <button type="button" data-cam="overhead" aria-pressed="false">Overhead <kbd>2</kbd></button>
+          </div>
+          <span class="sp"></span>
+          <button class="icon-btn" id="snap" type="button" title="Save snapshot" aria-label="Save snapshot">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 5.5h2.5L6 3.5h4L11.5 5.5H14v7H2z" stroke-linejoin="round"/><circle cx="8" cy="9" r="2.3"/></svg>
+          </button>
+          <button class="icon-btn" id="full" type="button" title="Full screen" aria-label="Full screen">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>
+          </button>
+        </div>
+        <div class="screen-wrap">
+          <div class="screen" id="screen">
+            <img class="feed" id="mainImg" alt="Live camera view" hidden>
+            <div class="nosignal" id="noSignal"><b>No camera image</b><span>Is the simulation running?</span></div>
+            <div class="hud tl"><span class="chip"><i id="liveDot" class="off"></i><span id="camName">Front camera</span></span></div>
+            <div class="hud tr"><div id="resStat"></div></div>
+            <div class="banner" id="banner" hidden><small>Claude is working</small><b id="bannerTitle"></b></div>
+            <button class="pip" id="pip" type="button" aria-label="Switch camera">
+              <span id="pipName">Overhead</span>
+              <img id="pipImg" alt="" hidden>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel telemetry">
+        <div>
+          <h3>Joint positions</h3>
+          <div id="joints"></div>
+        </div>
+        <div>
+          <h3>Hand (flange)</h3>
+          <dl class="kv">
+            <dt>x</dt><dd><span id="ex">-</span><span class="u">m</span></dd>
+            <dt>y</dt><dd><span id="ey">-</span><span class="u">m</span></dd>
+            <dt>z</dt><dd><span id="ez">-</span><span class="u">m</span></dd>
+          </dl>
+        </div>
+        <div>
+          <h3>Gripper and controller</h3>
+          <dl class="kv">
+            <dt>Opening</dt><dd><span id="gw">-</span><span class="u">mm</span></dd>
+            <dt>Arm</dt><dd><span class="tag warn" id="ctl">No data</span></dd>
+            <dt>Planner</dt><dd>MoveIt 2</dd>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel agent">
+      <div class="panel-h">
+        <h2>Instructions</h2>
+        <span class="agent-state" id="agentState" data-s="idle"><i></i><span id="agentStateTxt">Idle</span></span>
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" aria-selected="true" data-tab="chat">Chat</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="logs">Logs</button>
+        </div>
+      </div>
+      <div class="thread" id="thread" aria-live="polite"></div>
+      <div class="logs" id="logs" hidden></div>
+      <form class="composer" id="form">
+        <div class="chips" id="chips"></div>
+        <div class="input">
+          <textarea id="prompt" rows="2" placeholder="Tell the robot what to do, for example: pick the red cube and place it in the tray"></textarea>
+          <div class="tools"><button class="btn primary" id="send" type="submit">Send</button></div>
+        </div>
+        <div class="hint" style="margin-top:6px"><kbd>Ctrl</kbd> <kbd>Enter</kbd> to send</div>
+      </form>
+    </aside>
+  </main>
+</div>
 <script>
-const $ = id => document.getElementById(id);
-let seen = 0, busy = false;
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const post = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
-const post = (path, body) => fetch(path, {
-  method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+/* ---------------- cameras ---------------- */
+const CAMS = { front: 'Front', overhead: 'Overhead' };
+let cam = location.hash.slice(1) || localStorage.getItem('view') || 'front';
+if (!CAMS[cam]) cam = 'front';
+const otherCam = () => cam === 'front' ? 'overhead' : 'front';
 
-async function command(text) {
-  if (!text.trim() || busy) return;
-  const response = await post('/command', {text});
-  if (response.ok) $('text').value = '';
+function setCam(name) {
+  cam = name; localStorage.setItem('view', name);
+  $$('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cam === name)));
+  $('#camName').textContent = CAMS[name] + ' camera';
+  $('#pipName').textContent = CAMS[otherCam()];
+  // Show the new view as soon as it has loaded, not after the next refresh
+  $('#mainImg').hidden = true; $('#pipImg').hidden = true; $('#noSignal').hidden = false;
 }
+$$('.seg button').forEach(b => b.onclick = () => setCam(b.dataset.cam));
+$('#pip').onclick = () => setCam(otherCam());
+$('#full').onclick = () => $('#screen').requestFullscreen?.();
+document.addEventListener('keydown', e => {
+  if (e.target.matches('textarea,input') || e.ctrlKey || e.metaKey) return;
+  if (e.key === '1') setCam('front');
+  if (e.key === '2') setCam('overhead');
+});
+$('#snap').onclick = () => {
+  const img = $('#mainImg'); if (img.hidden) return;
+  const c = el('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+  c.getContext('2d').drawImage(img, 0, 0);
+  c.toBlob(b => { const a = el('a'); a.href = URL.createObjectURL(b); a.download = `panda-${cam}.png`; a.click(); });
+};
 
-$('form').onsubmit = event => { event.preventDefault(); command($('text').value); };
-$('stop').onclick = () => post('/stop', {});
-for (const button of $('examples').children) button.onclick = () => command(button.textContent);
-
-// What Claude does for one request is folded into a single line, above its reply
-let turn = null;
-
-function add(className, text, parent = $('log')) {
-  const element = document.createElement('div');
-  element.className = className;
-  element.textContent = text;
-  parent.append(element);
-  return element;
+let frames = 0;
+function pump(imgEl, view, period, main) {
+  const next = new Image(), shown = view();
+  const done = ok => {
+    if (shown === view()) {   // the view may have changed while this loaded
+      if (ok) { imgEl.src = next.src; if (main) frames++; }
+      imgEl.hidden = !ok;
+      if (main) {
+        $('#noSignal').hidden = ok;
+        $('#liveDot').className = ok ? '' : 'off';
+        if (ok) $('#resStat').textContent = `${next.naturalWidth}x${next.naturalHeight}`;
+      }
+    }
+    setTimeout(() => pump(imgEl, view, period, main), period);
+  };
+  next.onload = () => done(true); next.onerror = () => done(false);
+  next.src = `/camera.jpg?view=${shown}&t=${Date.now()}`;
 }
+setInterval(() => {   // frames per second of the main view
+  const r = $('#resStat').textContent.split(' ')[0];
+  if (r) $('#resStat').textContent = `${r} · ${(frames / 2).toFixed(0)} fps`; frames = 0;
+}, 2000);
 
-function newTurn() {
-  return {box: null, list: null, count: 0, calls: [], reply: null};
-}
+/* ---------------- telemetry ---------------- */
+// Franka Panda joint limits in degrees
+const LIMITS = [[-166, 166], [-101, 101], [-166, 166], [-176, -4], [-166, 166], [-1, 215], [-166, 166]];
+const jEl = LIMITS.map((_, i) => {
+  const row = el('div', 'joint', `<em>q${i + 1}</em><div class="track"><i></i></div><output>-</output>`);
+  $('#joints').append(row);
+  return { mark: $('i', row), out: $('output', row) };
+});
+const setPill = (id, cls, text) => { const p = $(id); p.className = 'pill' + (id === '#simPill' ? ' opt' : '') + (cls ? ' ' + cls : ''); if (text != null) $('b', p).textContent = text; };
 
-function steps() {
-  if (!turn.box) {
-    turn.box = document.createElement('details');
-    turn.box.append(document.createElement('summary'), document.createElement('ul'));
-    turn.list = turn.box.lastChild;
-    $('log').insertBefore(turn.box, turn.reply);
+async function telemetry() {
+  try {
+    const t = await (await fetch('/telemetry')).json();
+    setPill('#rosPill', t.connected ? '' : 'bad', t.connected ? 'connected' : 'no data');
+    const rtf = t.rtf;
+    setPill('#simPill', rtf == null ? 'warn' : rtf < 0.5 ? 'warn' : '', rtf == null ? '-' : rtf.toFixed(2) + 'x');
+    (t.joints || LIMITS.map(() => null)).forEach((rad, i) => {
+      const [lo, hi] = LIMITS[i];
+      if (rad == null) { jEl[i].out.textContent = '-'; jEl[i].mark.style.left = '50%'; return; }
+      const d = rad * 180 / Math.PI;
+      jEl[i].mark.style.left = Math.min(100, Math.max(0, (d - lo) / (hi - lo) * 100)).toFixed(1) + '%';
+      jEl[i].out.textContent = d.toFixed(1) + '\u00b0';
+    });
+    ['ex', 'ey', 'ez'].forEach((id, i) => { $('#' + id).textContent = t.hand ? t.hand[i].toFixed(3) : '-'; });
+    $('#gw').textContent = t.gripper_mm == null ? '-' : t.gripper_mm.toFixed(0);
+    const c = $('#ctl');
+    c.textContent = !t.connected ? 'No data' : t.moving ? 'Moving' : 'Idle';
+    c.className = 'tag' + (t.connected && !t.moving ? '' : t.moving ? '' : ' warn');
+  } catch {
+    setPill('#rosPill', 'bad', 'server unreachable');
   }
-  return turn.list;
+  setTimeout(telemetry, 300);
 }
 
-function title(text) {
-  if (turn.box) turn.box.firstChild.textContent = text;
+/* ---------------- chat ---------------- */
+const thread = $('#thread'), logs = $('#logs');
+const hhmm = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const clock = () => new Date().toLocaleTimeString([], { hour12: false });
+const scrollDown = () => { thread.scrollTop = thread.scrollHeight; };
+
+function log(node, msg, lvl = '') {
+  const d = el('div', '', `<span class="t">${clock()}</span> <span class="n">[${node}]</span> <span class="${lvl}"></span>`);
+  $('span:last-child', d).textContent = msg;
+  logs.append(d); logs.scrollTop = logs.scrollHeight;
+}
+$$('.tabs button').forEach(b => b.onclick = () => {
+  $$('.tabs button').forEach(x => x.setAttribute('aria-selected', String(x === b)));
+  const l = b.dataset.tab === 'logs';
+  logs.hidden = !l; thread.hidden = l;
+  if (l) logs.scrollTop = logs.scrollHeight;
+});
+
+function addUser(text) {
+  const m = el('div', 'msg user', `<div class="avatar">Y</div><div class="body"><div class="who">You<span>${hhmm()}</span></div><p></p></div>`);
+  $('p', m).textContent = text; thread.append(m);
+}
+function addClaude() {
+  const m = el('div', 'msg claude', `<div class="avatar">C</div><div class="body"><div class="who">Claude<span>${hhmm()}</span></div><div class="content"><div class="typing"><i></i><i></i><i></i></div></div></div>`);
+  thread.append(m);
+  return { content: $('.content', m), plan: null, pending: [], reply: null, typing: $('.typing', m) };
 }
 
-// Turn a skill call and its result into a short sentence
-function sentence(call, result) {
+// The robot skills in plain words
+function describeCall(name, args) {
+  let a = {}; try { a = JSON.parse(args); } catch {}
+  if (name === 'look') return 'Look at the table';
+  if (name === 'pick') return `Pick up the ${String(a.name).replace('_', ' ')}`;
+  if (name === 'place') return `Put it down at x ${a.x}, y ${a.y}`;
+  if (name === 'go_home') return 'Return to the ready pose';
+  return name;
+}
+function describeResult(name, result) {
   const ok = /^(Picked up|Placed|At the ready|\{)/.test(result);
-  if (call === 'look' && ok) return {ok, text: 'Looked at the table'};
-  if (call === 'go_home' && ok) return {ok, text: 'Returned to the ready pose'};
-  const text = result.replaceAll('_', ' ').replace(/ at \(.*\)$/, '');
-  return {ok, text};
+  if (name === 'look' && ok) return { ok, text: 'Looked at the table' };
+  if (name === 'go_home' && ok) return { ok, text: 'Returned to the ready pose' };
+  return { ok, text: result.replaceAll('_', ' ').replace(/ at \(.*\)$/, '') };
 }
 
-// Replace "Working: ..." with a count once the request is over
-function finish() {
-  if (turn) title(turn.count === 1 ? '1 step' : turn.count + ' steps');
+let turn = null, lastCall = '';
+function finishTurn() {
+  if (!turn) return;
+  turn.typing?.remove(); turn.typing = null;
+  $$('li[data-s="running"]', turn.content).forEach(li => { li.dataset.s = 'pending'; });
 }
 
-function show({kind, text}) {
+function show({ kind, text }) {
   if (kind === 'user') {
-    finish();
-    add('user', text);
-    turn = newTurn();
-    return;
+    finishTurn(); addUser(text); turn = addClaude(); log('user', text); return;
   }
-  turn ??= newTurn();
+  turn ??= addClaude();
+  log(kind === 'claude' ? 'claude' : kind, text, kind === 'error' ? 'e' : '');
   if (kind === 'error') {
-    add('error', text);
+    turn.typing?.remove(); turn.typing = null;
+    const p = el('p', 'note err'); p.textContent = text; turn.content.append(p);
   } else if (kind === 'claude') {
-    turn.reply = add('claude', text.replaceAll('**', ''));
+    turn.typing?.remove(); turn.typing = null;
+    turn.reply = el('p'); turn.reply.textContent = text.replaceAll('**', ''); turn.content.append(turn.reply);
   } else if (kind === 'call') {
-    turn.reply?.remove();  // it was a remark made on the way, not the answer
-    turn.reply = null;
-    turn.calls.push(text.split(' ')[0]);
-    steps();
-    title('Working: ' + ({look: 'looking at the table', pick: 'picking up',
-                          place: 'putting down'}[turn.calls.at(-1)] ?? 'moving') + '…');
+    turn.reply?.remove(); turn.reply = null;   // a remark on the way, not the answer
+    turn.typing?.remove(); turn.typing = null;
+    const [name, ...rest] = text.split(' ');
+    if (!turn.plan) { turn.plan = el('ol', 'plan'); turn.content.append(turn.plan); }
+    const li = el('li', '', '<span class="dot"></span><div><div class="lbl"></div><code></code></div>');
+    li.dataset.s = 'running';
+    $('.lbl', li).textContent = describeCall(name, rest.join(' ')); $('code', li).textContent = text;
+    turn.plan.append(li); turn.pending.push({ name, li }); lastCall = $('.lbl', li).textContent;
   } else if (kind === 'result') {
-    const step = sentence(turn.calls.shift(), text);
-    const item = document.createElement('li');
-    item.textContent = step.text;
-    item.className = step.ok ? '' : 'failed';
-    steps().append(item);
-    turn.count++;
+    const call = turn.pending.shift(); if (!call) return;
+    const r = describeResult(call.name, text);
+    call.li.dataset.s = r.ok ? 'done' : 'failed';
+    $('.lbl', call.li).textContent = r.text;
+    $('.lbl', call.li).classList.toggle('bad', !r.ok);
+    if (!r.ok) log('skill', text, 'w');
   }
 }
 
+let seen = 0, busy = false, stopped = false;
+function setAgent(s, txt) {
+  $('#agentState').dataset.s = s; $('#agentStateTxt').textContent = txt;
+  setPill('#agentPill', s === 'stopped' ? 'bad' : '', txt.toLowerCase() === 'idle' ? 'ready' : txt.toLowerCase());
+  $('#send').disabled = busy; $('#stop').disabled = !busy;
+  $('#banner').hidden = !busy;
+  if (busy) $('#bannerTitle').textContent = lastCall || 'Thinking';
+}
 async function poll() {
   try {
     const state = await (await fetch('/state?since=' + seen)).json();
-    const log = $('log');
-    const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+    const atBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
     state.messages.forEach(show);
     seen += state.messages.length;
-    if (!state.busy) finish();
-    if (state.messages.length && atBottom) log.scrollTop = log.scrollHeight;
     busy = state.busy;
-    $('status').textContent = busy ? 'Working…' : 'Ready';
-    $('send').disabled = busy;
-    $('stop').disabled = !busy;
+    if (busy) stopped = false;
+    if (!busy) finishTurn();
+    if (state.messages.length && atBottom) scrollDown();
+    setAgent(busy ? 'running' : stopped ? 'stopped' : 'idle', busy ? 'Working' : stopped ? 'Stopped' : 'Idle');
   } catch {
-    $('status').textContent = 'Server not reachable';
+    setAgent('stopped', 'Offline');
   }
   setTimeout(poll, 500);
 }
 
-function refreshCamera() {
-  const next = new Image();
-  const done = ok => {
-    if (ok) $('camera').src = next.src;
-    $('camera').hidden = !ok;
-    $('nocamera').hidden = ok;
-    setTimeout(refreshCamera, 400);
-  };
-  next.onload = () => done(true);
-  next.onerror = () => done(false);
-  next.src = '/camera.jpg?t=' + Date.now();
+async function send(text) {
+  text = text.trim();
+  if (!text || busy) return;
+  const r = await post('/command', { text });
+  if (r.ok) { $('#prompt').value = ''; busy = true; setAgent('running', 'Working'); }
 }
+$('#form').onsubmit = e => { e.preventDefault(); send($('#prompt').value); };
+$('#prompt').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send($('#prompt').value); } };
+$('#stop').onclick = () => { stopped = true; post('/stop', {}); };
+['Put both cubes in the tray', 'Swap the two cubes', 'Move the red cube next to the blue one', 'Where are the cubes?'].forEach(t => {
+  const b = el('button'); b.type = 'button'; b.textContent = t;
+  b.onclick = () => { $('#prompt').value = t; $('#prompt').focus(); };
+  $('#chips').append(b);
+});
 
-poll();
-refreshCamera();
+/* ---------------- start ---------------- */
+setCam(cam);
+pump($('#mainImg'), () => cam, 300, true);
+pump($('#pipImg'), otherCam, 800, false);
+telemetry(); poll();
 </script>
 </body>
 </html>
