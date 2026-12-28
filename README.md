@@ -142,4 +142,8 @@ colcon test-result --verbose
 
 ## Videos
 
+Demo of the table scene: the robot is given plain English instructions in the web page and moves the cubes.
+
+https://github.com/user-attachments/assets/b847a3a7-db44-4b1a-8747-a0474d73b7da
+
 <!-- ![Object_detection](src/Videos/camera_object_detection.mp4) -->
